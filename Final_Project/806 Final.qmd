@@ -1,0 +1,277 @@
+---
+title: "BIOL 806 Final"
+author: "Caleb Morrill"
+format: pdf
+bibliography: Exported Items.bib
+---
+
+## Introduction
+
+Peatlands are an important form of ecosystem, acting the world's largest stores of carbon, greater than even all forests combined [@noauthor_peat_2026]. These arise from organic matter accumulating in wetlands, where it cannot further decay due to anoxic conditions arising from water-logging. The resulting mass of partially decayed detritus becomes peat, from which the name is derived. Water retention is an important factor in driving their formation and activity, with many peatlands only receiving water from precipitation (generally a "bog" in nomenclature), rather than groundwater or runoff.
+
+This paper examines data published under the study titled "Long-term monitoring of peatlands located near oil sands mining activities surrounding Fort McMurray, Alberta, Canada" [@wieder_long-term_2022]. This dataset examines the accumulation of industrial waste products in peatlands adjacent to oil sand mining and production. This is largely in the form of nitrogen and sulfur bearing chemicals released into the atmosphere as a byproduct of these activities. Carbon deposition is similarly examined, alongside other trace elements.  This is in both water and vegetation samples.
+
+Sulfur contamination is primarily in the form of sulfate. Sulfur compounds are generally the most abundant heteroatom within petroleum, to such a degree a grading scale ("sweet" vs. "sour" crude oil) exists to delineate its levels [@saleh_characterization_2020]. Despite regulations and efforts to remove such contaminants to produce "cleaner" fuel, sulfur products still make their way into the environment. Aside from producing acid rain [@us_epa_what_2016], sulfate is known to be toxic to many freshwater species, as well as leading to the disregulation of other contaminants within such ecosystems [@zak_sulphate_2021].
+
+Nitrogen contamination is another concern with oil processing, as it is less regulated than other compounds [@prado_nitrogen_2017]. Nitrogen oxides are similarly associated with acid rains. Additionally, compounds such as ammonium or nitrate, themselves common components of fertilizers, are well implicated in causing algal blooms, which can be incredibly harmful to freshwater ecosystems [@us_epa_basic_2023].
+
+Lastly, carbon release is a significant element of oil sand and broader petroleum processing, accounting for 15% of global energy emissions [@noauthor_emissions_2023]. Within the Alberta region itself, oil sands processing is responsible for about 90 million tons of greenhouse gas emissions annually [@noauthor_albertas_2026].
+
+The importance of this study is in the fact that bogs may only derive water from precipitation. As such waste products are released, they may deposit by settling or falling in the form of acid rain. Lowered drainage then leads to the accumulation of such products, making these types of peatland very susceptible to these forms of pollution. Within this study, scrubbers were introduced at a median time point, giving an opportunity to examine the efficacy of such environmental protects as it directly pertains to vulnerable ecosystems.
+
+## Methods
+
+The online repository for this code can be found at <https://github.com/MeasuredFoot49/BIOL-806-Final-Project>.
+
+The data used for this study may be found at <https://portal.edirepository.org/nis/mapbrowse?packageid=edi.710.4>. This is from the study "Long-term monitoring of peatlands located near oil sands mining activities surrounding Fort McMurray, Alberta, Canada". The necessary packages for the data manipulation and visualization are tidyverse, lubridate, ggplot, ggbreak, and ggsignif.
+
+The raw data consists of 4 separate csv files. Each was individually cleaned by removing duplicate and missing rows, as well as the original index columns. Then, entries with separate day-month-year columns had this entry combined via lubridate and the original columns removed.
+
+Metrics pertaining to different data sets are calculated per year, site, and species. Significance between each dataset was calculated using a function combining code from previous labs in this course. Figure generation was performed via ggplot, with the aforementioned significance added to the plots via ggsignif. Linear regression and the corresponding equations were calculated using the ggpmisc package. The ggbreak package was solely used to remove a period of no sampling from one of the data ranges for clarity in the final figure.
+
+{{< pagebreak >}}
+
+## Results
+
+```{r, include=FALSE}
+#Library and Cleaning
+library(tidyverse)
+library(ggsignif)
+library(ggbreak)
+library(ggpmisc)
+
+veg_CNS_data <- read.csv("/home/caleb/Documents/Biol_806_2026/Final Project/Data/Veg_CNS_Data_WBEA.csv") |>
+  drop_na() |>
+  distinct(.keep_all = TRUE) |>
+  mutate(DATE = make_datetime(year = YEAR, month = MONTH, day = DAY))
+veg_CNS_data <- subset(veg_CNS_data, select = -c(YEAR, MONTH, DAY, OBS))
+veg_CNS_data <- subset(veg_CNS_data, CMGG != -99999)
+veg_CNS_data <- subset(veg_CNS_data, NMGG != -99999)
+veg_CNS_data <- subset(veg_CNS_data, SMGG != -99999)
+
+veg_lichen_data <- read.csv("/home/caleb/Documents/Biol_806_2026/Final Project/Data/15N_Veg_and_Lichen_Data_WBEA .csv") |>
+  drop_na() |>
+  distinct(.keep_all = TRUE)
+veg_lichen_data <- subset(veg_lichen_data, select = -c(COLLECTION, PLOT))
+
+resin_data <- read.csv("/home/caleb/Documents/Biol_806_2026/Final Project/Data/Resin_Deposition_Data_WBEA.csv") |>
+  drop_na() |>
+  distinct(.keep_all = TRUE)
+resin_data <- subset(resin_data, select = -c(PLACEMENT, PLOT))
+resin_data <- subset(resin_data, DAILYNH4NDEP != -99999)
+resin_data <- subset(resin_data, DAILYNO3NDEP != -99999)
+resin_data <- subset(resin_data, DAILYDINDEP != -99999)
+resin_data <- subset(resin_data, DAILYSO4SDEP != -99999)
+
+water_data <- read.csv("/home/caleb/Documents/Biol_806_2026/Final Project/Data/FINAL_WATER_CHEM_DATA_FOR_EDI_July.csv") |>
+  drop_na() |>
+  distinct(.keep_all = TRUE)
+water_data <- subset(water_data, NH4NMGL != -9999)
+water_data <- subset(water_data, NO3NMGL != -9999)
+water_data <- subset(water_data, TDNMGL != -9999)
+water_data <- subset(water_data, DONMGL != -9999)
+water_data <- subset(water_data, DOCMGL != -9999)
+water_data <- subset(water_data, SO4SMGL != -9999)
+
+final_data <- read_csv("/home/caleb/Documents/Biol_806_2026/Final Project/Data/Final_ALL_DATA_FOR_EDI_C_N_S_Ca_Mg_K_P_2018_2019.csv") |>
+  drop_na() |>
+  distinct(.keep_all = TRUE)
+final_data <- subset(final_data, CMGG != -9999)
+final_data <- subset(final_data, NMGG != -9999)
+final_data <- subset(final_data, SMGG != -9999)
+final_data <- subset(final_data, CAMGG != -9999)
+final_data <- subset(final_data, MGMGG != -9999)
+final_data <- subset(final_data, KMGG != -9999)
+final_data <- subset(final_data, PMGG != -9999)
+final_data <- subset(final_data, select = -c(PLOT, COLLECTION, MIDPOINTKM))
+
+final_data_long <- pivot_longer(final_data, c(CMGG, NMGG, SMGG, CAMGG, MGMGG, KMGG, PMGG))
+final_data_long$DATE <- as.Date(final_data_long$DATE, format = "%y%m%d")
+
+final_data_long_CNS <- subset(final_data, select = -c(CAMGG, MGMGG, KMGG, PMGG))
+final_data_long_CNS <- pivot_longer(final_data_long_CNS, c(CMGG, NMGG, SMGG))
+```
+
+Where values are reported as "mg/g" or "mg/L", this reflects milligrams of analyate per gram (if solid matter) or liter (if water) of sample.
+
+```{r, echo=FALSE, warning=FALSE, message=FALSE}
+#Chemicals by Year
+
+ ggplot(final_data_long, aes(x = DATE, y = value, color = name, na.rm = TRUE)) +
+   geom_point() +
+   ggbreak::scale_x_break(c(as.Date("2018-08-07"), as.Date("2019-06-03"))) +
+   scale_x_date(date_breaks = "2 weeks", guide = guide_axis(check.overlap = TRUE)) +
+   scale_y_log10(limits = c(NA, 1000000)) +
+   scale_colour_discrete(labels = c("Calcium", "Carbon", "Potassium", "Magnesium", "Nitrogen", 'Phosphorus', 'Sulfur'),
+                         palette = c("navajowhite2", "black", "violet", "steelblue4", "skyblue", "darkred", "yellow")) +
+   theme_classic() +
+   labs(x = "Date", y = "Deposition (mg/g)", color = "Chemical", caption =
+          "Figure 1: Chemical deposition by year. Averaged across sites. Discontinuity reflects a period without sampling") +
+   theme(plot.caption = element_text(hjust=0)) +
+   stat_poly_eq(use_label(c("eq", "R2"))) +
+   stat_poly_line() 
+   #geom_smooth(method = "lm")
+
+```
+Figure 1 depicts chemical deposition per year. As the trendlines show, there is very little rate in accumulation per year, with values over the sampled period having a near to 0 slope. Carbon is the most prevalent analyate, followed by nitrogen, and then sulfur. Most other trace minerals are lower by over a tenfold decrease.
+
+```{r, echo=FALSE, warning=FALSE, message=FALSE}
+#Chemicals by Site
+maximum_CNS <- final_data_long_CNS |>
+  group_by(SITE, name) |>
+  summarize(value = max(value))
+
+max_maximum <- maximum_CNS |>
+  group_by(name) |>
+  summarise(max_chem = max(value))
+max_C = filter(max_maximum, name == "CMGG")
+max_N = filter(max_maximum, name == "NMGG")
+max_S = filter(max_maximum, name == "SMGG")
+
+# max_site_C <- filter(maximum_CNS, name == "CMGG")
+# max_site_N <- filter(maximum_CNS, name == "NMGG")
+# max_site_S <- filter(maximum_CNS, name == "SMGG")
+
+# one_way_data_C <- aov(value ~ SITE, data = max_site_C)
+# tukey_data_C <- TukeyHSD(one_way_data_C)
+# tukey_df_C <- as.data.frame(tukey_data_C$SITE)
+# names(tukey_df_C)[names(tukey_df_C) == "p adj"] <- "p.adj"
+# sig_pairs_C <- subset(tukey_df_C,p.adj < 0.05)
+# comparisons_C <- strsplit(row.names(sig_pairs_C), "-")
+# 
+# one_way_data_N <- aov(value ~ SITE, data = max_site_N)
+# tukey_data_N <- TukeyHSD(one_way_data_N)
+# tukey_df_N <- as.data.frame(tukey_data_N$SITE)
+# names(tukey_df_N)[names(tukey_df_N) == "p adj"] <- "p.adj"
+# sig_pairs_N <- subset(tukey_df_N,p.adj < 0.05)
+# comparisons_N <- strsplit(row.names(sig_pairs_N), "-")
+# 
+# one_way_data_S <- aov(value ~ SITE, data = max_site_S)
+# tukey_data_S <- TukeyHSD(one_way_data_S)
+# tukey_df_S <- as.data.frame(tukey_data_S$SITE)
+# names(tukey_df_S)[names(tukey_df_S) == "p adj"] <- "p.adj"
+# sig_pairs_S <- subset(tukey_df_S,p.adj < 0.05)
+# comparisons_S <- strsplit(row.names(sig_pairs_S), "-")
+
+ggplot(maximum_CNS, aes(y = SITE, x = value, fill = name)) + #normalized by 1,000
+  geom_bar(position='dodge', stat="identity") +
+  scale_x_log10() +
+  labs(x = "Chemical", y = "Deposition (mg/g)", fill = "Chemical", caption =
+          "Figure 2: Maximum Chemical Deposition per Site. Uses maximum value observed across sample time range.") +
+  scale_fill_discrete(labels = c("Carbon", "Nitrogen", "Sulfur"),
+                       palette = c("black", "skyblue", "yellow")) +
+  theme_classic() +
+  theme(plot.caption = element_text(hjust=0)) +
+  # geom_signif(comparisons = comp_CNS, annotations = ifelse(sig_CNS$p.adj < 0.001, "***", ifelse(sig_CNS$p.adj < 0.01, "**", ifelse(sig_CNS$p.adj < 0.05, "*", ""))), step_increase = 0.1) +
+  facet_wrap(vars(name))
+```
+Figure 2 shows the maximum chemical deposition of carbon, nitrogen, and sulfur compounds per site within the examined time range. Carbon compounds saw the highest deposition, followed by nitrogen, and then sulfur, with peak values of `r max_C$max_chem`,`r max_C$max_chem`, and `r max_C$max_chem` mg/g, respectively. No significance was observed across sites, and as such is not included in the plot.
+
+```{r, echo=FALSE, warning=FALSE, message=FALSE}
+#Water vs Vegeatation
+water_data_CNL <- subset(water_data, select = -c(DAYS, COLLECTION, PLOT, KCORR, CONDFIL, HION, PHFIL))
+
+water_ave <- water_data_CNL |>
+  group_by(DATE) |>
+  summarize( NMGL = (mean(NH4NMGL + NO3NMGL + TDNMGL + DONMGL)), CMGL = (mean(DOCMGL)), SMGL = (mean(SO4SMGL)))
+water_ave$DATE <- as.Date.character(water_ave$DATE)
+
+combined_water_veg_data <- full_join(water_ave, veg_CNS_data, by = "DATE")
+combined_water_veg_data_long <- pivot_longer(combined_water_veg_data, c(NMGL, CMGL, SMGL, CMGG, NMGG, SMGG))
+
+ggplot(combined_water_veg_data_long, aes(x = DATE, y = value, color = name)) +
+  geom_point() +
+  labs(y = "Accumulation (mg)", x = "Date", color = "Chemical", caption =
+          "Figure 3: Chemical Acculumation in Water vs. Vegetation. Values averaged across sites.") +
+  scale_color_discrete(labels = c("Carbon (Land)", "Carbon (Water)", "Nitrogen (Land)", "Nitrogen (Water)", "Sulfur (Land)", "Sulfur (Water)"), palette = c("black", "grey50", "skyblue", "blue", "yellow", "goldenrod")) +
+  theme_classic() +
+  theme(plot.caption = element_text(hjust=0)) +
+  stat_poly_eq(use_label(c("eq", "R2"))) +
+  stat_poly_line()  +
+  scale_y_log10(limits = c(NA, 1000000))
+
+```
+Figure 3 shows the relative difference between waterborn and landborn deposition over time. Land values as previously observed are relatively constant across time, with slopes near to 0, whereas water values for nitrgoen and sulfur show a relative decline over the examined period. For each chemical the trend for land value exceeds the corresponding water value across the entire period.
+
+```{r, echo=FALSE, warning=FALSE, message=FALSE}
+#Water by Depth
+
+depth_data <- subset(water_data_CNL, select = -c(DEPTHADJ)) |>
+  pivot_longer(c(NH4NMGL, NO3NMGL, TDNMGL, DONMGL, DOCMGL, SO4SMGL)) |>
+  group_by(DEPTH, name) |>
+  summarize(mean_dep = mean(value))
+
+# depth_doc <- filter(depth_data, name == "SO4SMGL")
+# 
+# one_way_data_depth <- aov(mean_dep ~ DEPTH, data = depth_doc)
+# tukey_data_depth <- TukeyHSD(one_way_data_depth)
+# tukey_df_depth <- as.data.frame(tukey_data_depth$DEPTH)
+# names(tukey_df_depth)[names(tukey_df_depth) == "p adj"] <- "p.adj"
+# sig_pairs_depth <- subset(tukey_df_depth,p.adj < 0.9)
+# comparisons_depth <- strsplit(row.names(sig_pairs_depth), "-")
+
+facet_names <- c(`DOCMGL` = "Dissovled Carbon", `DONMGL` = "Dissolved Nitrogen", `NH4NMGL` = "Ammonium", `NO3NMGL` = "Nitrate", `SO4SMGL` = "Sulfate", `TDNMGL` = "Total Dissolved Nitrogen")
+
+ggplot(depth_data, aes(x = mean_dep, y = DEPTH, fill = DEPTH)) +
+  geom_bar(stat = "identity") +
+  scale_x_sqrt(guide = guide_axis(check.overlap = TRUE), breaks = c(0, 1, 5, 25, 50, 75, 100, 150)) +
+  scale_fill_discrete(palette = c("lightblue1", "lightblue2", "skyblue", "skyblue1", "steelblue1", "steelblue2", "steelblue3", "steelblue4", "blue3", "navy")) +
+  facet_wrap(vars(name), labeller = as_labeller(facet_names)) +
+  theme_classic() +
+  #geom_signif(comparisons = comparisons_depth, annotations = ifelse(sig_pairs_depth$p.adj < 0.001, "***", ifelse(sig_CNS$p.adj < 0.01, "**", ifelse(sig_CNS$p.adj < 0.05, "*", ""))), step_increase = 0.1) +
+  theme(legend.position= "none", plot.caption = element_text(hjust=0)) +
+  labs(x = "Deposition (mg/g)", y = "Depth (cm)", fill = "Depth", caption =
+          "Figure 4: Chemical Accumulation in Water by Depth. Square root scale for increased visual contrast.")
+  
+```
+Figure 4 shows the the water deposition of various chemicals per depth, averaged across time and site. Unlike the prior results, chemicals are left separate to examine individual trends. Across most chemicals, deposition is greatest near to the bottom of the sampling range (e.g. greatest depth), however sulfate shows its highest concentration nearer to the surface, with its minimum at the bottom. However, despite the visual difference, no significance could be observed for any analyte.
+
+```{r, echo=FALSE, warning=FALSE, message=FALSE}
+# Deposition over Time
+resin_data_long <- pivot_longer(resin_data, c(DAILYNH4NDEP, DAILYNO3NDEP, DAILYDINDEP, DAILYSO4SDEP))
+
+resin_data_accumulation <- resin_data_long |>
+  group_by(ENDDATE, name) |>
+  summarize(accumulation = mean(value) * mean(DAYS))
+
+resin_data_accumulation$ENDDATE <- as.Date(resin_data_accumulation$ENDDATE)
+
+ggplot(resin_data_accumulation, aes(x = ENDDATE, y = cumsum(accumulation), color = name, linetype = name)) +
+  geom_point() +
+  labs(y = "Cummulative Deposition (mg/g)", x = "Date", legend = "Chemical", color = "Chemical", caption =
+          "Figure 5: Cummulative Resin Deposition over Time. Value averaged across sites.") +
+  theme_classic() +
+  scale_color_discrete(labels = c("Dinitrogen", "Ammonium", "Nitrate", "Sulfate"),
+                       palette = c("skyblue", "brown4", "red1", "yellow")) +
+  stat_poly_line(show.legend=FALSE) +
+  stat_poly_eq(use_label(c("eq", "R2"))) +
+  ylim(0, 25000) +
+  theme(plot.caption = element_text(hjust=0))
+```
+Figure 5 shows the cumulative deposition over time in resin samples. As can be seen by the trends above, the difference between chemicals is largely minimal, both in rate and magnitude, with only roughly differences of a hundredth the average across each. The overall shows that approximately 2.5g of each chemical is deposited per year for every gram of resin sampled.
+
+## Discussion
+
+Very broadly, I do not believe the data presented here shows a clear trend or story as to the impact of oil sand processing activities on the effected sites. Trends observed across time are largely minimal, with very little alteration from the initially observed values. Likewise, across other parameters such as sites or chemical, no significance could be observed for any condition. The most noteworthy observation across all figures was a decreasing trend in water contamination levels vs. land levels, however even this trend was very low impact.
+
+Potential issues in data processing may be responsible for the insignificant results shown here. For example, averaging data across site and time may have destroyed otherwise subtle trends within the data. However, sites were all selected for proximity, so if the trend was distributed across them individually, this would suggest the influence of another external factor which was not present in the data to be examined (such as wind direction or elements of drainage). Likewise, for the conditions which eliminate time, the observation is either in accumulation per water depth (potentially time dependent but the desired observation was bulk trends), or in the case deposition per site this used the maximal observed value rather than an average, which only further confirms each site was likely receiving a similar load of contamination.
+
+For significance, it is possible that the code used to calculate significance was implemented incorrectly. However, this is code which has been verified to function across multiple different datasets to produce significance comparisons. Likewise, tracing the data does reveal that processing is occurring through the initial stages, with the critical step being in actually creating significant pairs. Adjusting the p value threshold well above 0.05 does generate results. This suggests that the data as examined may truly show no significant trends.
+
+Similarly, when observing linear trends some of the outputs seemed either inconsistent or otherwise mitigated by sampling patterns. In Figures 1 & 3 the R^2 value is close to 0 for each trend, suggesting the model is a poor fit, despite the otherwise flat trajectory which intersects evenly distributed clusters of data. I do not have a strong enough background in stats to draw a robust conclusion, however I believe this may be a result of the very minimal slope, or otherwise the spacing between sampling sets. This is in the context of the more continuous, sloped trends in Figure 5 producing a result close to a value of 1 for each. Likewise, the slopes and intercepts seem to not correspond well to the data range, suggesting to me the underlying function may parse dates in an unexpected method, such as defining year 0 as the x-value for intercept. I cannot verify this behavior however, nor do I know an expedient alternative to generate these formulas.
+
+In conclusion the data presented here do not offer any clear or useful insights. Across site, time, chemical type, accumulation, and even water depth, no trends or significant differences can be observed. This is likely a combination of factors, including minimal trends in the underlying data, further mitigation of trends through data processing, and idiosyncrasies within the functions used to characterize the significance. While unfortunate, sometimes results such as these are the reality of data collection and studies.
+
+{{< pagebreak >}}
+
+## Citations
+
+  R Core Team (2026). _R: A Language and Environment for Statistical Computing_. R Foundation for Statistical Computing, Vienna, Austria.
+  doi:10.32614/R.manuals <https://doi.org/10.32614/R.manuals>. <https://www.R-project.org/>.
+    
+  Ahlmann-Eltze, C., & Patil, I. (2021). ggsignif: R Package for Displaying Significance Brackets for 'ggplot2'. PsyArxiv.
+  doi:10.31234/osf.io/7awm6
+  
+  Aphalo P (2026). _ggpmisc: Miscellaneous Extensions to 'ggplot2'_. doi:10.32614/CRAN.package.ggpmisc
+  <https://doi.org/10.32614/CRAN.package.ggpmisc>. R package version 1.0.0, <https://CRAN.R-project.org/package=ggpmisc>.
+
